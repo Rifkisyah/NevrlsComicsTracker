@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "967604198278",
+    "project_id": "mynote-359e2",
+    "storage_bucket": "mynote-359e2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:967604198278:android:086bbc37ca515820056a07",
+        "android_client_info": {
+          "package_name": "com.example.nevrls_comics_tracker"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDhmRDzEGE9jLUyUBWUB_g6vchVOiVa9v0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
