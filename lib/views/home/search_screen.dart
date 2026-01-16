@@ -20,6 +20,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final _searchController = TextEditingController();
   String? _selectedCategory;
   String? _selectedStatus;
+  String? _selectedGenre;
   bool _showFilters = false;
 
   @override
@@ -36,6 +37,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     setState(() {
       _selectedCategory = null;
       _selectedStatus = null;
+      _selectedGenre = null;
       _searchController.clear();
     });
     ref.read(comicsProvider.notifier).clearFilters();
@@ -171,6 +173,41 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                         ],
                       ),
                     ),
+
+                    const SizedBox(height: 8),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          GenreChip(
+                            genre: 'All Genres',
+                            isSelected: _selectedGenre == null,
+                            onTap: () {
+                              setState(() => _selectedGenre = null);
+                              ref
+                                  .read(comicsProvider.notifier)
+                                  .filterByGenre(null);
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          ...AppConstants.genres.map((genre) {
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 8),
+                              child: GenreChip(
+                                genre: genre,
+                                isSelected: _selectedGenre == genre,
+                                onTap: () {
+                                  setState(() => _selectedGenre = genre);
+                                  ref
+                                      .read(comicsProvider.notifier)
+                                      .filterByGenre(genre);
+                                },
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 8),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
@@ -223,6 +260,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   ),
                   if (_selectedCategory != null ||
                       _selectedStatus != null ||
+                      _selectedGenre != null ||
                       _searchController.text.isNotEmpty)
                     TextButton(
                       onPressed: _clearFilters,

@@ -10,6 +10,22 @@ class AppConstants {
     'stopped',
   ];
 
+  static const List<String> genres = [
+    'action',
+    'adventure',
+    'comedy',
+    'drama',
+    'fantasy',
+    'horror',
+    'mystery',
+    'romance',
+    'sci-fi',
+    'slice of life',
+    'sports',
+    'thriller',
+    'supernatural',
+  ];
+
   static const String imgbbApiKey = 'YOUR_IMGBB_API_KEY';
   static const String imgbbUploadUrl = 'https://api.imgbb.com/1/upload';
 }

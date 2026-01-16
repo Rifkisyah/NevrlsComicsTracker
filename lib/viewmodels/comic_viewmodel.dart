@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:uuid/uuid.dart';
 import '../models/comic_model.dart';
 import '../repositories/comic_repository.dart';
 import 'auth_viewmodel.dart';
@@ -8,11 +10,12 @@ class ComicsState {
   final List<ComicModel> filteredComics;
   final List<ComicModel> continueReading;
   final List<ComicModel> longestSeries;
-  final Map<String, int> stats;
+  final Map<String, dynamic> stats;
   final bool isLoading;
   final String? errorMessage;
   final String? selectedCategory;
   final String? selectedStatus;
+  final String? selectedGenre;
   final String searchQuery;
 
   const ComicsState({
@@ -25,6 +28,7 @@ class ComicsState {
     this.errorMessage,
     this.selectedCategory,
     this.selectedStatus,
+    this.selectedGenre,
     this.searchQuery = '',
   });
 
@@ -33,11 +37,12 @@ class ComicsState {
     List<ComicModel>? filteredComics,
     List<ComicModel>? continueReading,
     List<ComicModel>? longestSeries,
-    Map<String, int>? stats,
+    Map<String, dynamic>? stats,
     bool? isLoading,
     String? errorMessage,
     String? selectedCategory,
     String? selectedStatus,
+    String? selectedGenre,
     String? searchQuery,
   }) {
     return ComicsState(
@@ -50,6 +55,7 @@ class ComicsState {
       errorMessage: errorMessage,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       selectedStatus: selectedStatus ?? this.selectedStatus,
+      selectedGenre: selectedGenre ?? this.selectedGenre,
       searchQuery: searchQuery ?? this.searchQuery,
     );
   }
@@ -59,30 +65,69 @@ class ComicsNotifier extends StateNotifier<ComicsState> {
   final ComicRepository _comicRepository;
   final String? _userId;
 
+  StreamSubscription<List<ComicModel>>? _comicsSubscription;
+
   ComicsNotifier(this._comicRepository, this._userId)
-    : super(const ComicsState());
+    : super(const ComicsState()) {
+    _init();
+  }
+
+  void _init() {
+    if (_userId != null) {
+      loadComics(); // Initial load for other lists
+      _subscribeToComics();
+    }
+  }
+
+  @override
+  void dispose() {
+    _comicsSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _subscribeToComics() {
+    _comicsSubscription?.cancel();
+    _comicsSubscription = _comicRepository
+        .getComicsStream(userId: _userId!)
+        .listen(
+          (comics) {
+            final stats = _comicRepository.calculateStats(comics);
+            state = state.copyWith(
+              comics: comics,
+              stats: stats,
+              isLoading: false,
+            );
+            _applyFilters();
+          },
+          onError: (e) {
+            state = state.copyWith(
+              errorMessage: e.toString(),
+              isLoading: false,
+            );
+          },
+        );
+  }
 
   Future<void> loadComics() async {
     if (_userId == null) return;
 
-    state = state.copyWith(isLoading: true);
+    // Only set loading if we don't have data yet
+    if (state.comics.isEmpty) {
+      state = state.copyWith(isLoading: true);
+    }
 
     try {
-      final comics = await _comicRepository.getComics(userId: _userId);
-      final continueReading = await _comicRepository.getContinueReading(
-        userId: _userId,
-      );
-      final longestSeries = await _comicRepository.getLongestSeries(
-        userId: _userId,
-      );
-      final stats = await _comicRepository.getComicStats(_userId);
+      final results = await Future.wait<List<ComicModel>>([
+        _comicRepository.getContinueReading(userId: _userId),
+        _comicRepository.getLongestSeries(userId: _userId),
+      ]);
+
+      final continueReading = results[0];
+      final longestSeries = results[1];
 
       state = state.copyWith(
-        comics: comics,
-        filteredComics: comics,
         continueReading: continueReading,
         longestSeries: longestSeries,
-        stats: stats,
         isLoading: false,
       );
     } catch (e) {
@@ -117,39 +162,48 @@ class ComicsNotifier extends StateNotifier<ComicsState> {
     _applyFilters();
   }
 
+  void filterByGenre(String? genre) {
+    state = state.copyWith(selectedGenre: genre);
+    _applyFilters();
+  }
+
   void search(String query) {
     state = state.copyWith(searchQuery: query);
     _applyFilters();
   }
 
   void _applyFilters() {
-    List<ComicModel> filtered = List.from(state.comics);
+    var filtered = state.comics;
 
-    if (state.selectedCategory != null && state.selectedCategory!.isNotEmpty) {
+    if (state.selectedCategory != null) {
       filtered = filtered
           .where((c) => c.category == state.selectedCategory)
           .toList();
     }
 
-    if (state.selectedStatus != null && state.selectedStatus!.isNotEmpty) {
+    if (state.selectedStatus != null) {
       filtered = filtered
           .where((c) => c.status == state.selectedStatus)
           .toList();
     }
 
+    if (state.selectedGenre != null) {
+      filtered = filtered.where((c) {
+        if (c.genre == null) return false;
+        final genres = c.genre!
+            .split(',')
+            .map((g) => g.trim().toLowerCase())
+            .toList();
+        return genres.contains(state.selectedGenre!.toLowerCase());
+      }).toList();
+    }
+
     if (state.searchQuery.isNotEmpty) {
-      filtered = filtered
-          .where(
-            (c) =>
-                c.title.toLowerCase().contains(
-                  state.searchQuery.toLowerCase(),
-                ) ||
-                (c.authorName?.toLowerCase().contains(
-                      state.searchQuery.toLowerCase(),
-                    ) ??
-                    false),
-          )
-          .toList();
+      final query = state.searchQuery.toLowerCase();
+      filtered = filtered.where((c) {
+        return c.title.toLowerCase().contains(query) ||
+            (c.authorName?.toLowerCase().contains(query) ?? false);
+      }).toList();
     }
 
     state = state.copyWith(filteredComics: filtered);
@@ -159,56 +213,98 @@ class ComicsNotifier extends StateNotifier<ComicsState> {
     state = state.copyWith(
       selectedCategory: null,
       selectedStatus: null,
+      selectedGenre: null,
       searchQuery: '',
-      filteredComics: state.comics,
     );
+    _applyFilters();
   }
 
   Future<void> addComic(ComicModel comic) async {
+    final tempId = const Uuid().v4();
+    final newComic = comic.copyWith(id: tempId);
+
+    // Capture state for rollback
+    final previousComics = state.comics;
+
     try {
-      final newComic = await _comicRepository.addComic(comic);
-      state = state.copyWith(
-        comics: [...state.comics, newComic],
-        filteredComics: [...state.filteredComics, newComic],
-      );
-      await loadComics();
+      // 1. Optimistic Update (Immediate)
+      final updatedComics = [...state.comics, newComic];
+      state = state.copyWith(comics: updatedComics);
+      _applyFilters();
+      _recalculateStats();
+
+      // 2. Background Sync (Fire & Forget)
+      _comicRepository.addComic(newComic).catchError((e) {
+        // Rollback on failure
+        state = state.copyWith(
+          comics: previousComics,
+          errorMessage: e.toString(),
+        );
+        _applyFilters();
+        _recalculateStats();
+      });
     } catch (e) {
       state = state.copyWith(errorMessage: e.toString());
     }
   }
 
   Future<void> updateComic(ComicModel comic) async {
+    // Capture state for rollback
+    final previousComics = state.comics;
+
     try {
-      await _comicRepository.updateComic(comic);
+      // 1. Optimistic Update (Immediate)
       final updatedComics = state.comics
           .map((c) => c.id == comic.id ? comic : c)
           .toList();
       state = state.copyWith(comics: updatedComics);
       _applyFilters();
-      await _refreshStats();
+      _recalculateStats();
+
+      // 2. Background Sync (Fire & Forget)
+      _comicRepository.updateComic(comic).catchError((e) {
+        // Rollback on failure
+        state = state.copyWith(
+          comics: previousComics,
+          errorMessage: e.toString(),
+        );
+        _applyFilters();
+        _recalculateStats();
+      });
     } catch (e) {
       state = state.copyWith(errorMessage: e.toString());
     }
   }
 
   Future<void> deleteComic(String id) async {
+    // Capture state for rollback
+    final previousComics = state.comics;
+
     try {
-      await _comicRepository.deleteComic(id);
+      // 1. Optimistic Update (Immediate)
       final updatedComics = state.comics.where((c) => c.id != id).toList();
       state = state.copyWith(comics: updatedComics);
       _applyFilters();
-      await _refreshStats();
+      _recalculateStats();
+
+      // 2. Background Sync (Fire & Forget)
+      _comicRepository.deleteComic(id).catchError((e) {
+        // Rollback on failure
+        state = state.copyWith(
+          comics: previousComics,
+          errorMessage: e.toString(),
+        );
+        _applyFilters();
+        _recalculateStats();
+      });
     } catch (e) {
       state = state.copyWith(errorMessage: e.toString());
     }
   }
 
-  Future<void> _refreshStats() async {
-    if (_userId == null) return;
-    try {
-      final stats = await _comicRepository.getComicStats(_userId);
-      state = state.copyWith(stats: stats);
-    } catch (_) {}
+  void _recalculateStats() {
+    final stats = _comicRepository.calculateStats(state.comics);
+    state = state.copyWith(stats: stats);
   }
 
   void clearError() {

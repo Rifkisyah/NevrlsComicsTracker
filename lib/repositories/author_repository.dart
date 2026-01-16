@@ -15,18 +15,40 @@ class AuthorRepository {
     try {
       final snapshot = await _authorsCollection
           .where('userId', isEqualTo: userId)
-          .orderBy('name')
           .get();
 
-      return snapshot.docs
+      final authors = snapshot.docs
           .map((doc) => AuthorModel.fromFirestore(doc))
           .toList();
+
+      authors.sort(
+        (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+      );
+
+      return authors;
     } on FirebaseException catch (e) {
       throw AppException(ErrorHandler.getFirestoreErrorMessage(e));
     } catch (e) {
       if (e is AppException) rethrow;
       throw AppException(ErrorHandler.getGeneralErrorMessage(e));
     }
+  }
+
+  Stream<List<AuthorModel>> getAuthorsStream(String userId) {
+    return _authorsCollection
+        .where('userId', isEqualTo: userId)
+        .snapshots()
+        .map((snapshot) {
+          final authors = snapshot.docs
+              .map((doc) => AuthorModel.fromFirestore(doc))
+              .toList();
+
+          authors.sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
+
+          return authors;
+        });
   }
 
   Future<AuthorModel?> getAuthorById(String id) async {

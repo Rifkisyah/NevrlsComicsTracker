@@ -7,6 +7,7 @@ import '../../viewmodels/theme_viewmodel.dart';
 import '../../widgets/global/app_scaffold.dart';
 import '../../widgets/global/app_card.dart';
 import '../../widgets/global/app_button.dart';
+import 'edit_profile_screen.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -51,6 +52,7 @@ class ProfileScreen extends ConsumerWidget {
           child: Column(
             children: [
               const SizedBox(height: 20),
+              const SizedBox(height: 20),
               Stack(
                 children: [
                   CircleAvatar(
@@ -67,18 +69,34 @@ class ProfileScreen extends ConsumerWidget {
                   Positioned(
                     bottom: 0,
                     right: 0,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: isDark
-                            ? AppColors.primaryDark
-                            : AppColors.primaryLight,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.edit,
-                        size: 16,
-                        color: Colors.white,
+                    child: GestureDetector(
+                      onTap: () {
+                        if (user != null) {
+                          showModalBottomSheet(
+                            context: context,
+                            isScrollControlled: true,
+                            backgroundColor: Colors.transparent,
+                            builder: (context) => EditProfileScreen(user: user),
+                          );
+                        }
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? AppColors.primaryDark
+                              : AppColors.primaryLight,
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Theme.of(context).scaffoldBackgroundColor,
+                            width: 3,
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.edit,
+                          size: 16,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                   ),
@@ -160,25 +178,50 @@ class ProfileScreen extends ConsumerWidget {
                                 ?.copyWith(fontWeight: FontWeight.w600),
                           ),
                           TextButton(
-                            onPressed: () {},
+                            onPressed: () {
+                              if (user != null) {
+                                showModalBottomSheet(
+                                  context: context,
+                                  isScrollControlled: true,
+                                  backgroundColor: Colors.transparent,
+                                  builder: (context) =>
+                                      EditProfileScreen(user: user),
+                                );
+                              }
+                            },
                             child: const Text('Edit'),
                           ),
                         ],
                       ),
                     ),
-                    const Divider(height: 1),
+                    Padding(
+                      padding: EdgeInsetsGeometry.symmetric(
+                        horizontal: MediaQuery.of(context).size.width * 0.04,
+                      ),
+                      child: Divider(height: 1),
+                    ),
                     _SettingsItem(
                       icon: Icons.person_outline,
                       label: 'Username',
                       value: user?.username ?? '',
                     ),
-                    const Divider(height: 1),
+                    Padding(
+                      padding: EdgeInsetsGeometry.symmetric(
+                        horizontal: MediaQuery.of(context).size.width * 0.04,
+                      ),
+                      child: Divider(height: 1),
+                    ),
                     _SettingsItem(
                       icon: Icons.email_outlined,
                       label: 'Email',
                       value: user?.email ?? '',
                     ),
-                    const Divider(height: 1),
+                    Padding(
+                      padding: EdgeInsetsGeometry.symmetric(
+                        horizontal: MediaQuery.of(context).size.width * 0.04,
+                      ),
+                      child: Divider(height: 1),
+                    ),
                     _ThemeToggleItem(
                       isDarkMode: themeMode == ThemeMode.dark,
                       onToggle: () =>

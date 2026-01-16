@@ -8,45 +8,41 @@ import '../views/comic/comic_form_screen.dart';
 import '../widgets/navigation/app_bottom_nav.dart';
 import '../core/theme/app_colors.dart';
 
-class MainShell extends ConsumerStatefulWidget {
+final navIndexProvider = StateProvider<int>((ref) => 0);
+
+class MainShell extends ConsumerWidget {
   const MainShell({super.key});
 
   @override
-  ConsumerState<MainShell> createState() => _MainShellState();
-}
-
-class _MainShellState extends ConsumerState<MainShell> {
-  int _currentIndex = 0;
-
-  final List<Widget> _screens = const [
-    HomeScreen(),
-    SearchScreen(),
-    AuthorListScreen(),
-    ProfileScreen(),
-  ];
-
-  void _onNavTap(int index) {
-    setState(() => _currentIndex = index);
-  }
-
-  void _openAddComicForm() {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) => const ComicFormScreen(),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final currentIndex = ref.watch(navIndexProvider);
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
+    final List<Widget> screens = const [
+      HomeScreen(),
+      SearchScreen(),
+      AuthorListScreen(),
+      ProfileScreen(),
+    ];
+
+    void onNavTap(int index) {
+      ref.read(navIndexProvider.notifier).state = index;
+    }
+
+    void openAddComicForm() {
+      showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (context) => const ComicFormScreen(),
+      );
+    }
+
     return Scaffold(
-      body: IndexedStack(index: _currentIndex, children: _screens),
-      floatingActionButton: _currentIndex == 0
+      body: IndexedStack(index: currentIndex, children: screens),
+      floatingActionButton: currentIndex == 0
           ? FloatingActionButton(
-              onPressed: _openAddComicForm,
+              onPressed: openAddComicForm,
               backgroundColor: isDark
                   ? AppColors.primaryDark
                   : AppColors.primaryLight,
@@ -54,8 +50,8 @@ class _MainShellState extends ConsumerState<MainShell> {
             )
           : null,
       bottomNavigationBar: AppBottomNav(
-        currentIndex: _currentIndex,
-        onTap: _onNavTap,
+        currentIndex: currentIndex,
+        onTap: onNavTap,
       ),
     );
   }

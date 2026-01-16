@@ -44,13 +44,20 @@ class Validators {
     if (value == null || value.isEmpty) {
       return null;
     }
-    final urlRegex = RegExp(
-      r'^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$',
-      caseSensitive: false,
-    );
-    if (!urlRegex.hasMatch(value)) {
+
+    // Check if it's a valid URI first
+    final uri = Uri.tryParse(value);
+    if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
       return 'Please enter a valid URL';
     }
+
+    // Optional: simple regex to ensure it looks like a web URL if needed
+    // But Uri.tryParse with hasScheme/hasAuthority is usually sufficient and safe.
+    // For stricter validation (e.g. no spaces, allowed schemes):
+    if (!['http', 'https'].contains(uri.scheme)) {
+      return 'URL must start with http or https';
+    }
+
     return null;
   }
 

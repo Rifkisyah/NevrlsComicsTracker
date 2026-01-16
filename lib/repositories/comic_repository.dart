@@ -1,12 +1,11 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:uuid/uuid.dart';
+
 import '../models/comic_model.dart';
 import '../core/constants/firestore_collections.dart';
 import '../core/utils/error_handler.dart';
 
 class ComicRepository {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-  final Uuid _uuid = const Uuid();
 
   CollectionReference get _comicsCollection =>
       _firestore.collection(FirestoreCollections.comics);
@@ -43,6 +42,18 @@ class ComicRepository {
       if (e is AppException) rethrow;
       throw AppException(ErrorHandler.getGeneralErrorMessage(e));
     }
+  }
+
+  Stream<List<ComicModel>> getComicsStream({required String userId}) {
+    return _comicsCollection
+        .where('userId', isEqualTo: userId)
+        .orderBy('lastReadAt', descending: true)
+        .snapshots()
+        .map((snapshot) {
+          return snapshot.docs
+              .map((doc) => ComicModel.fromFirestore(doc))
+              .toList();
+        });
   }
 
   Future<List<ComicModel>> getComicsByCategory({
@@ -110,14 +121,12 @@ class ComicRepository {
     }
   }
 
-  Future<ComicModel> addComic(ComicModel comic) async {
+  Future<void> addComic(ComicModel comic) async {
     try {
-      final id = _uuid.v4();
-      final newComic = comic.copyWith(id: id);
-
-      await _comicsCollection.doc(id).set(newComic.toFirestore());
-
-      return newComic;
+      if (comic.id.isEmpty) {
+        throw const AppException('Comic ID cannot be empty');
+      }
+      await _comicsCollection.doc(comic.id).set(comic.toFirestore());
     } on FirebaseException catch (e) {
       throw AppException(ErrorHandler.getFirestoreErrorMessage(e));
     } catch (e) {
@@ -158,37 +167,39 @@ class ComicRepository {
           .map((doc) => ComicModel.fromFirestore(doc))
           .toList();
 
-      int totalComics = comics.length;
-      int inProgress = comics.where((c) => c.status == 'ongoing').length;
-      int totalChaptersRead = comics.fold(
-        0,
-        (sum, c) => sum + c.totalReadChapters,
-      );
-      int completed = comics.where((c) => c.isCompleted).length;
-
-      double avgRating = 0;
-      final ratedComics = comics.where(
-        (c) => c.rating != null && c.rating! > 0,
-      );
-      if (ratedComics.isNotEmpty) {
-        avgRating =
-            ratedComics.map((c) => c.rating!).reduce((a, b) => a + b) /
-            ratedComics.length;
-      }
-
-      return {
-        'totalComics': totalComics,
-        'inProgress': inProgress,
-        'chaptersRead': totalChaptersRead,
-        'completed': completed,
-        'avgRating': (avgRating * 10).round(),
-      };
+      return calculateStats(comics);
     } on FirebaseException catch (e) {
       throw AppException(ErrorHandler.getFirestoreErrorMessage(e));
     } catch (e) {
       if (e is AppException) rethrow;
       throw AppException(ErrorHandler.getGeneralErrorMessage(e));
     }
+  }
+
+  Map<String, int> calculateStats(List<ComicModel> comics) {
+    int totalComics = comics.length;
+    int inProgress = comics.where((c) => c.status == 'ongoing').length;
+    int totalChaptersRead = comics.fold(
+      0,
+      (sum, c) => sum + c.totalReadChapters,
+    );
+    int completed = comics.where((c) => c.isCompleted).length;
+
+    double avgRating = 0;
+    final ratedComics = comics.where((c) => c.rating != null && c.rating! > 0);
+    if (ratedComics.isNotEmpty) {
+      avgRating =
+          ratedComics.map((c) => c.rating!).reduce((a, b) => a + b) /
+          ratedComics.length;
+    }
+
+    return {
+      'totalComics': totalComics,
+      'inProgress': inProgress,
+      'chaptersRead': totalChaptersRead,
+      'completed': completed,
+      'avgRating': (avgRating * 10).round(),
+    };
   }
 
   Future<List<ComicModel>> getContinueReading({

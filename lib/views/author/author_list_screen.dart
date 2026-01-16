@@ -10,6 +10,7 @@ import '../../widgets/global/app_card.dart';
 import '../../widgets/global/app_loading.dart';
 import '../../widgets/global/app_button.dart';
 import 'author_form_screen.dart';
+import 'author_detail_screen.dart';
 
 class AuthorListScreen extends ConsumerStatefulWidget {
   const AuthorListScreen({super.key});
@@ -69,6 +70,15 @@ class _AuthorListScreenState extends ConsumerState<AuthorListScreen> {
     );
   }
 
+  void _openAuthorDetail(AuthorModel author) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => AuthorDetailScreen(author: author),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final authorsState = ref.watch(authorsProvider);
@@ -117,13 +127,16 @@ class _AuthorListScreenState extends ConsumerState<AuthorListScreen> {
                         itemCount: authorsState.authors.length,
                         itemBuilder: (context, index) {
                           final author = authorsState.authors[index];
-                          return _AuthorCard(
-                            author: author,
-                            onEdit: () => _openAuthorForm(author),
-                            onDelete: () => _showDeleteDialog(author),
-                            onOpenSite: author.siteUrl != null
-                                ? () => _launchUrl(author.siteUrl!)
-                                : null,
+                          return GestureDetector(
+                            onTap: () => _openAuthorDetail(author),
+                            child: _AuthorCard(
+                              author: author,
+                              onEdit: () => _openAuthorForm(author),
+                              onDelete: () => _showDeleteDialog(author),
+                              onOpenSite: author.siteUrl != null
+                                  ? () => _launchUrl(author.siteUrl!)
+                                  : null,
+                            ),
                           );
                         },
                       ),

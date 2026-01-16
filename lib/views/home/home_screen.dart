@@ -9,6 +9,7 @@ import '../../widgets/global/app_card.dart';
 import '../../widgets/global/app_loading.dart';
 import '../../widgets/comic/comic_card.dart';
 import '../comic/comic_detail_screen.dart';
+import '../main_shell.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -52,16 +53,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   padding: const EdgeInsets.all(16),
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 24,
-                        backgroundColor: isDark
-                            ? AppColors.cardDark
-                            : Colors.white,
-                        child: Icon(
-                          Icons.person,
-                          color: isDark
-                              ? AppColors.primaryDark
-                              : AppColors.primaryLight,
+                      GestureDetector(
+                        onTap: () {
+                          ref.read(navIndexProvider.notifier).state =
+                              3; // Profile Tab Index
+                        },
+                        child: CircleAvatar(
+                          radius: 24,
+                          backgroundColor: isDark
+                              ? AppColors.cardDark
+                              : Colors.white,
+                          child: Icon(
+                            Icons.person,
+                            color: isDark
+                                ? AppColors.primaryDark
+                                : AppColors.primaryLight,
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),

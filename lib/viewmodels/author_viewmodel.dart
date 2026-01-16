@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/author_model.dart';
 import '../repositories/author_repository.dart';
@@ -31,20 +32,50 @@ class AuthorsNotifier extends StateNotifier<AuthorsState> {
   final AuthorRepository _authorRepository;
   final String? _userId;
 
+  StreamSubscription<List<AuthorModel>>? _authorsSubscription;
+
   AuthorsNotifier(this._authorRepository, this._userId)
-    : super(const AuthorsState());
+    : super(const AuthorsState()) {
+    _init();
+  }
+
+  void _init() {
+    if (_userId != null) {
+      loadAuthors();
+      _subscribeToAuthors();
+    }
+  }
+
+  @override
+  void dispose() {
+    _authorsSubscription?.cancel();
+    super.dispose();
+  }
+
+  void _subscribeToAuthors() {
+    _authorsSubscription?.cancel();
+    _authorsSubscription = _authorRepository
+        .getAuthorsStream(_userId!)
+        .listen(
+          (authors) {
+            state = state.copyWith(authors: authors, isLoading: false);
+          },
+          onError: (e) {
+            state = state.copyWith(
+              errorMessage: e.toString(),
+              isLoading: false,
+            );
+          },
+        );
+  }
 
   Future<void> loadAuthors() async {
     if (_userId == null) return;
 
-    state = state.copyWith(isLoading: true);
-
-    try {
-      final authors = await _authorRepository.getAuthors(_userId);
-      state = state.copyWith(authors: authors, isLoading: false);
-    } catch (e) {
-      state = state.copyWith(isLoading: false, errorMessage: e.toString());
+    if (state.authors.isEmpty) {
+      state = state.copyWith(isLoading: true);
     }
+    // Stream will update the state, but we can keep this for initial check or if stream fails
   }
 
   Future<void> addAuthor(AuthorModel author) async {

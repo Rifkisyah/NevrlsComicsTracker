@@ -1,25 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:url_launcher/url_launcher.dart';
+
 import '../../core/theme/app_colors.dart';
 import '../../models/comic_model.dart';
 import '../../viewmodels/comic_viewmodel.dart';
 import '../../widgets/global/category_badge.dart';
 import '../../widgets/global/app_button.dart';
 import 'comic_form_screen.dart';
+import '../webview_screen.dart';
 
 class ComicDetailScreen extends ConsumerWidget {
   final ComicModel comic;
 
   const ComicDetailScreen({super.key, required this.comic});
-
-  Future<void> _launchUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    }
-  }
 
   void _showDeleteDialog(BuildContext context, WidgetRef ref) {
     showDialog(
@@ -110,34 +104,42 @@ class ComicDetailScreen extends ConsumerWidget {
               Positioned(
                 top: 16,
                 left: 16,
-                child: AppIconButton(
-                  icon: Icons.edit,
-                  onPressed: () {
-                    Navigator.pop(context);
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (context) => ComicFormScreen(comic: comic),
-                    );
-                  },
+                child: CircleAvatar(
+                  backgroundColor: Colors.black.withValues(alpha: 0.4),
+                  child: IconButton(
+                    icon: const Icon(Icons.edit, color: Colors.white),
+                    onPressed: () {
+                      Navigator.pop(context);
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (context) => ComicFormScreen(comic: comic),
+                      );
+                    },
+                  ),
                 ),
               ),
               Positioned(
                 top: 16,
-                left: 64,
-                child: AppIconButton(
-                  icon: Icons.delete,
-                  color: AppColors.errorColor,
-                  onPressed: () => _showDeleteDialog(context, ref),
+                left: 72,
+                child: CircleAvatar(
+                  backgroundColor: Colors.black.withValues(alpha: 0.4),
+                  child: IconButton(
+                    icon: const Icon(Icons.delete, color: AppColors.errorColor),
+                    onPressed: () => _showDeleteDialog(context, ref),
+                  ),
                 ),
               ),
               Positioned(
                 top: 16,
                 right: 16,
-                child: AppIconButton(
-                  icon: Icons.close,
-                  onPressed: () => Navigator.pop(context),
+                child: CircleAvatar(
+                  backgroundColor: Colors.black.withValues(alpha: 0.4),
+                  child: IconButton(
+                    icon: const Icon(Icons.close, color: Colors.white),
+                    onPressed: () => Navigator.pop(context),
+                  ),
                 ),
               ),
             ],
@@ -247,7 +249,17 @@ class ComicDetailScreen extends ConsumerWidget {
                     AppButton(
                       text: 'Read Online',
                       icon: Icons.open_in_new,
-                      onPressed: () => _launchUrl(comic.readingUrl!),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => WebViewScreen(
+                              url: comic.readingUrl!,
+                              title: comic.title,
+                            ),
+                          ),
+                        );
+                      },
                       width: double.infinity,
                     ),
                   const SizedBox(height: 40),
